@@ -1,5 +1,18 @@
-﻿KOFAccess 0.1.7 - Accessibility mod for THE KING OF FIGHTERS XV (Steam)
+﻿KOFAccess 0.1.8 - Accessibility mod for THE KING OF FIGHTERS XV (Steam)
 =======================================================================
+
+New in version 0.1.8
+--------------------
+- Side switch: three bright bell tones from the opponent's direction. The announcement
+  "opponent left/right" is now optional (mod menu, Battle, "Announce side switch": off, bells,
+  bells and speech; default bells). The new side must be stable for 150 ms, so short
+  overlaps no longer ring.
+- New: tone when the opponent crouches (short falling tone from his side; F4 also says
+  "crouching"). The mod measures the head height of the opponent's skeleton. Can be switched
+  off in the mod menu ("Tone when opponent crouches").
+- Menus: values like "NoFocus" or "Unselected" are no longer taken as a selection.
+- Safer reading of game texts.
+- Because of the new options the mod menu appears once at start.
 
 New in version 0.1.7
 --------------------
@@ -28,7 +41,7 @@ What it does
 - Command lists: direction and button symbols become words ("quarter circle forward plus light punch").
 - Battle: locator tone from the opponent's side from "Ready, Go" of each round (faster = closer,
   lower = opponent weakened, higher = opponent in the air),
-  side switch, opponent jump, hit and damage tones, low health warnings, power stocks and MAX mode,
+  side switch (three bells), opponent crouch and jump, hit and damage tones, low health warnings, power stocks and MAX mode,
   stun and guard crush, combo counts, rounds with both fighters, time warning.
 - Team order select: tells which button belongs to which fighter and confirms each press.
 - Ctrl or any controller button stops the current announcement (button behaviour configurable).
@@ -71,8 +84,21 @@ Accessibility Mods by Grybyx: https://github.com/grybyx/
 
 ===========================================================================
 
-KOFAccess 0.1.7 – Zugänglichkeits-Mod für THE KING OF FIGHTERS XV (Steam)
+KOFAccess 0.1.8 – Zugänglichkeits-Mod für THE KING OF FIGHTERS XV (Steam)
 =========================================================================
+
+Neu in Version 0.1.8
+--------------------
+- Seitenwechsel: drei helle Glockentöne aus der Richtung des Gegners. Die Ansage
+  „Gegner links/rechts“ ist jetzt nur noch zuschaltbar (Mod-Menü, Kampf, „Seitenwechsel melden“:
+  aus, Glockentöne, Glockentöne und Sprache; Vorgabe Glockentöne). Die neue Seite muss 150 ms
+  stabil sein, kurzes Überlappen klingelt nicht mehr.
+- Neu: Ton, wenn der Gegner sich duckt (kurzer fallender Ton von seiner Seite; F4 sagt dann
+  auch „duckt“). Der Mod misst dazu die Kopfhöhe am Skelett des Gegners. Im Mod-Menü
+  abschaltbar („Ton beim Ducken des Gegners“).
+- Menüs: Werte wie „NoFocus“ oder „Unselected“ gelten nicht mehr als Auswahl.
+- Spieltexte werden sicherer gelesen.
+- Wegen der neuen Einstellungen erscheint das Mod-Menü einmal beim Start.
 
 Neu in Version 0.1.7
 --------------------
@@ -251,7 +277,9 @@ Die Töne
 Peilton: kurzer Ton von der Seite des Gegners, ab „Ready, Go“ jeder Runde.
          Schneller heißt näher. Tiefer heißt: der Gegner ist geschwächt (abschaltbar).
          Höherer Ton heißt: der Gegner ist in der Luft.
-Seitenwechsel: zwei Dreieckstöne von der neuen Seite des Gegners, dazu „Gegner rechts“ oder „Gegner links“.
+Seitenwechsel: drei helle Glockentöne aus der neuen Richtung des Gegners (auf Wunsch dazu
+         „Gegner rechts“ oder „Gegner links“).
+Gegner duckt: kurzer fallender Ton von seiner Seite.
 Gegner springt: steigender Ton von seiner Seite.
 Treffer: heller, kurzer Ton von der Seite des Gegners.
 Schaden: tiefer, rauer Ton.

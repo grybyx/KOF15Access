@@ -1,6 +1,6 @@
 # KOF15Access – Accessibility mod for THE KING OF FIGHTERS XV
 
-> Pre-release (beta), version 0.1.7. Tested with the Steam version 2.52 in story mode, versus against the CPU and the menus.
+> Pre-release (beta), version 0.1.8. Tested with the Steam version 2.52 in story mode, versus against the CPU and the menus.
 
 **English** · [Deutsch](#kof15access--zugänglichkeits-mod-für-the-king-of-fighters-xv)
 
@@ -30,7 +30,8 @@ Get the latest ZIP from the [releases page](https://github.com/grybyx/KOF15Acces
 - Character select with fighter names, costume and color select, and the team order select (which button belongs to which fighter).
 - Battle:
   - Locator tone from the opponent's side from "Ready, Go" of each round. Faster means closer, lower means the opponent is weakened, higher means the opponent is in the air.
-  - Side switch, opponent jump, hit and damage tones.
+  - Side switch: three bright bell tones from the opponent's direction (the spoken "opponent left/right" can be added in the mod menu).
+  - Short falling tone when the opponent crouches (measured from the head height of his skeleton), opponent jump, hit and damage tones.
   - Low health warnings, power stocks, MAX mode, stun and guard crush, combo counts.
   - Round announcements with both fighters' names and a time warning.
 - Ctrl or any controller button stops the current announcement (configurable).
@@ -83,7 +84,7 @@ Links:
 
 # KOF15Access – Zugänglichkeits-Mod für THE KING OF FIGHTERS XV
 
-> Vorabversion (Beta), Version 0.1.7. Getestet mit der Steam-Version 2.52 im Story-Modus, im Versus gegen die CPU und in den Menüs.
+> Vorabversion (Beta), Version 0.1.8. Getestet mit der Steam-Version 2.52 im Story-Modus, im Versus gegen die CPU und in den Menüs.
 
 [English](#kof15access--accessibility-mod-for-the-king-of-fighters-xv) · **Deutsch**
 
@@ -113,7 +114,8 @@ Die neueste ZIP-Datei gibt es auf der [Release-Seite](https://github.com/grybyx/
 - Charakterauswahl mit Kämpfernamen, Kostüm- und Farbauswahl sowie die Reihenfolge der Teamkämpfer (welche Taste zu welchem Kämpfer gehört).
 - Kampf:
   - Peilton von der Seite des Gegners ab „Ready, Go“ jeder Runde. Schneller heißt näher, tiefer heißt, der Gegner ist geschwächt, höher heißt, der Gegner ist in der Luft.
-  - Töne für Seitenwechsel, Sprung des Gegners, Treffer und Schaden.
+  - Seitenwechsel: drei helle Glockentöne aus der Richtung des Gegners (die Ansage „Gegner links/rechts“ lässt sich im Mod-Menü dazuschalten).
+  - Kurzer fallender Ton, wenn der Gegner sich duckt (gemessen an der Kopfhöhe seines Skeletts), Töne für Sprung des Gegners, Treffer und Schaden.
   - Warnungen bei wenig Energie, Power-Balken, MAX-Modus, Benommenheit und Guard Crush, Combo-Zähler.
   - Rundenansagen mit den Namen beider Kämpfer und eine Zeitwarnung.
 - Strg oder jede Controller-Taste unterbricht die aktuelle Ansage (einstellbar).

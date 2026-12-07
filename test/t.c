@@ -41,6 +41,8 @@ int main(){
   for(unsigned i=0;i<sizeof n2/sizeof n2[0];i++) printf("%-40s -> %d\n",n2[i],classify_name(n2[i],fn));
   const char* tx[]={"T_UI_Btn_XSX_A","T_UI_Btn_XSX_LB","UI_Btn_PS4_Cross","T_ui_icon_xbox_y_01","T_UI_Key_U","btn_base"};
   for(unsigned i=0;i<sizeof tx/sizeof tx[0];i++){ glyph_word(tx[i],o,sizeof o); printf("%s -> [%s]\n",tx[i],o); }
+  const char* ev[]={"EFocusType::NoFocus","HardFocus","ESel::UNSEL","SELECT","Normal","NONE","Inactive","ACTIVE","CURSOR_OFF","Deselect"};
+  for(unsigned i=0;i<sizeof ev/sizeof ev[0];i++) printf("%s -> neg %d\n",ev[i],enum_negative(ev[i]));
   printf("SetWidthOverride -> %d\n", classify_name("SetWidthOverride",fn)); printf("OnHovered -> %d\n", classify_name("OnHovered",fn));
   return 0;
 }

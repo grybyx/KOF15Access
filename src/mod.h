@@ -2,9 +2,9 @@
 #pragma once
 #include "win.h"
 
-#define MOD_VERSION "0.1.7"
+#define MOD_VERSION "0.1.8"
 #define MOD_NAME "KOFAccess"
-#define MENU_VERSION 3
+#define MENU_VERSION 4
 
 typedef __builtin_va_list va_list;
 #define va_start(v, l) __builtin_va_start(v, l)
@@ -36,7 +36,7 @@ void paths_init(HMODULE self);
 // settings (menu.c)
 typedef struct {
     int menus, screentexts, helptexts, subtitles, cmdlist;
-    int locator, locvol, locpitch, sideswitch, jumptone, hittones, healthwarn, lowpulse, powerinfo, stuninfo, comboinfo, combomin, roundinfo, timewarn, distcall;
+    int locator, locvol, locpitch, sideswitch, crouchtone, jumptone, hittones, healthwarn, lowpulse, powerinfo, stuninfo, comboinfo, combomin, roundinfo, timewarn, distcall;
     int lang;            // 0 auto, 1 de, 2 en
     char voice_de[128], voice_en[128], voice_game[128];
     int rate, volume, tonevol, duckspeech, ducktones, ducklevel;

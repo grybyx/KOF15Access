@@ -819,6 +819,15 @@ static int g_evn;
 static char g_evText[EVQ][600]; static int g_evTextN;
 
 static void nav_snapshot(int dir);
+// Enum-Werte, die das Gegenteil einer Auswahl sind (FFCotWAccess: "NoFocus" enthielt FOCUS und galt als Auswahl)
+static int enum_negative(const char* v) {
+    const char* c = v; for (const char* q = v; *q; q++) if (q[0] == ':' && q[1] == ':') c = q + 2;
+    if (str_istarts(c, "No") && (c[2] == 0 || c[2] == '_' || (c[2] >= 'A' && c[2] <= 'Z'))) return 1;   // NoFocus, No_Select, NONE, NOT…
+    if (str_istarts(c, "Not") || str_istarts(c, "None")) return 1;
+    if (str_has_i(c, "Unfocus") || str_has_i(c, "Unsel") || str_has_i(c, "Deselect") || str_has_i(c, "Inactive") || str_has_i(c, "Lost") || str_has_i(c, "Disable")) return 1;
+    if (str_iends(c, "OFF")) return 1;
+    return 0;
+}
 static struct { u8 kind; i32 player, idx; } g_ord[16]; static int g_nord;
 void ui_on_event(void* obj, void* fn, void* parms) {
     if (!g_uiReady || !fn) return;
@@ -934,7 +943,7 @@ static void process_events(void) {
                 if (en) {
                     char vn[96]; ue_enum_name(en, *a, vn, sizeof vn);
                     nEnum++;
-                    if (str_iends(vn, "SEL") || str_iends(vn, "SELECT") || str_iends(vn, "_ON") || str_has_i(vn, "FOCUS") || str_iends(vn, "ACTIVE")) hasEnumSel = 1;
+                    if (!enum_negative(vn) && (str_iends(vn, "SEL") || str_iends(vn, "SELECT") || str_iends(vn, "_ON") || str_has_i(vn, "FOCUS") || str_iends(vn, "ACTIVE"))) hasEnumSel = 1;
                 } else { if (!nInt) ival = *a; nInt++; }
             }
         }

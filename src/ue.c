@@ -321,13 +321,18 @@ int ue_fstr(void* fs, char* out, int cap) {
     FString* s = (FString*)fs;
     out[0] = 0;
     if (!s || !s->data || s->num <= 0 || s->num > 100000) return 0;
+    // Zeichen sicher prüfen (Anfang und Ende), bevor sie gelesen werden
+    int ok; probe_read64(s->data, &ok); if (!ok) return 0;
+    if (s->num > 4) { probe_read64((u8*)(s->data + s->num) - 8, &ok); if (!ok) return 0; }
     return w_to_u8(s->data, s->num - 1, out, cap);
 }
 int ue_text(void* ft, char* out, int cap) {
     out[0] = 0;
-    void* data = ft ? *(void**)ft : 0;
-    if (!data) return 0;
-    void** vt = *(void***)data;
+    if (!ft) return 0;
+    int ok; void* data = (void*)probe_read64(ft, &ok);     // sicheres Lesen (FFCotWAccess 0.1.1)
+    if (!ok || !data) return 0;
+    void** vt = (void**)probe_read64(data, &ok);
+    if (!ok) return 0;
     if ((u8*)vt < g_rdataBase || (u8*)vt >= g_rdataBase + g_rdataSize) return 0;
     void* fnp = vt[2];
     if ((u8*)fnp < g_textBase || (u8*)fnp >= g_textBase + g_textSize) return 0;

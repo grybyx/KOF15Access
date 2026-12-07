@@ -25,6 +25,12 @@ static float g_orient = 1;    // +1: Achse wächst nach rechts
 static int g_orientKnown;
 static float g_startDist = 0, g_maxDist = 0, g_groundZ[2];
 static int g_side = 0;        // -1 Gegner links, +1 rechts
+static int g_sidePend; static u64 g_sidePendT;   // neue Seite muss 150 ms stabil sein
+// Seitenwechsel: drei helle Glockentöne (G6) aus der Richtung des Gegners (wie FFCotWAccess)
+static void side_bells(int side, int delay) {
+    float pan = side > 0 ? 0.95f : -0.95f;
+    for (int i = 0; i < 3; i++) tone(1568, 260, pan, 0.6f * (S.locvol / 100.0f), 4, 1568, delay + i * 170);
+}
 static u64 g_nextLoc, g_sideSaidT, g_lowPulseT, g_hitT, g_dmgT;
 static int g_lowSaid[2], g_lastRoundAnn = -1, g_jumpState, g_timeMax;
 static int g_paused; static u64 g_pauseCheckT;
@@ -221,6 +227,94 @@ static float axis_of(V3 v) { return g_axis == 0 ? v.x : v.y; }
 static float lvol(void) { return (float)S.locvol / 100.0f; }
 
 static int g_roundPending;
+// ---------------------------------------------------------------- Ducken des Gegners
+static int rel_side(void);
+// Das Spiel meldet kein Ducken. Darum Kopfhöhe am Skelett des Gegners (wie FFCotWAccess 0.1.5):
+// Höhe = GetSocketLocation(Kopfknochen).z - K2_GetComponentLocation.z; Stehhöhe = größte Höhe am Boden je Runde.
+static void *C_Skel, *F_Owner, *F_NumBones, *F_BoneName, *F_Sock, *F_CompLoc;
+static int O_BoneIdx = -1, O_BoneRet = -1, O_SockName = -1, O_SockRet = -1, O_NumRet = -1, O_OwnRet = -1, O_CompRet = -1, g_crInit;
+static void* g_crMesh; static void* g_crActor; static u32 g_crHead[2];
+static float g_crH, g_crH0; static int g_crState, g_crSearched; static u64 g_crLowT;
+static void crouch_init(void) {
+    if (g_crInit) return; g_crInit = 1;
+    C_Skel = ue_find_class("SkeletalMeshComponent");
+    void* c = ue_find_class("ActorComponent"); if (c) F_Owner = ue_func(c, "GetOwner");
+    c = ue_find_class("SkinnedMeshComponent"); if (c) { F_NumBones = ue_func(c, "GetNumBones"); F_BoneName = ue_func(c, "GetBoneName"); }
+    c = ue_find_class("SceneComponent"); if (c) { F_Sock = ue_func(c, "GetSocketLocation"); F_CompLoc = ue_func(c, "K2_GetComponentLocation"); }
+    if (F_BoneName) { O_BoneIdx = ue_off(F_BoneName, "BoneIndex"); O_BoneRet = ue_off(F_BoneName, "ReturnValue"); }
+    if (F_Sock) { O_SockName = ue_off(F_Sock, "InSocketName"); O_SockRet = ue_off(F_Sock, "ReturnValue"); }
+    if (F_NumBones) O_NumRet = ue_off(F_NumBones, "ReturnValue");
+    if (F_Owner) O_OwnRet = ue_off(F_Owner, "ReturnValue");
+    if (F_CompLoc) O_CompRet = ue_off(F_CompLoc, "ReturnValue");
+    logf("Ducken: Skelett %p Owner %p Knochen %p/%p Socket %p (%x/%x) Komponente %p", C_Skel, F_Owner, F_NumBones, F_BoneName, F_Sock, O_SockName, O_SockRet, F_CompLoc);
+}
+static int crouch_ready(void) { return C_Skel && F_NumBones && F_BoneName && F_Sock && F_CompLoc && O_BoneIdx >= 0 && O_BoneRet >= 0 && O_SockName >= 0 && O_SockRet >= 0 && O_NumRet >= 0 && O_CompRet >= 0; }
+static void crouch_round_reset(void) { g_crH0 = 0; g_crState = 0; g_crLowT = 0; }
+// Skelett des Gegners mit den meisten Knochen und einem Kopfknochen suchen
+static void crouch_find(void* actor) {
+    g_crMesh = 0; g_crActor = actor; g_crSearched = 1; crouch_round_reset();
+    crouch_init();
+    if (!crouch_ready() || !actor) { logf("Ducken: Funktionen fehlen"); return; }
+    void* best = 0; int bestBones = 0; u32 bestHead[2] = { 0, 0 }; char bestName[64] = "";
+    int n = ue_num_objects();
+    for (int i = 0; i < n; i++) {
+        void* o = ue_object_at(i);
+        if (!o || (OBJ_FLAGS(o) & (RF_CDO | RF_ARCHETYPE)) || !ue_isa(o, C_Skel)) continue;
+        void* own = OBJ_OUTER(o);
+        if (own != actor && F_Owner && O_OwnRet >= 0) { u8 p[16] = { 0 }; if (ue_call(o, F_Owner, p)) own = *(void**)(p + O_OwnRet); }
+        if (own != actor) continue;
+        u8 p[16] = { 0 }; if (!ue_call(o, F_NumBones, p)) continue;
+        int nb = *(i32*)(p + O_NumRet);
+        if (nb <= bestBones || nb > 2000) continue;
+        // Kopfknochen: Name endet auf "head"
+        u32 head[2] = { 0, 0 }; char hn[64] = "";
+        for (int b = 0; b < nb && b < 600; b++) {
+            u8 q[32] = { 0 }; *(i32*)(q + O_BoneIdx) = b;
+            if (!ue_call(o, F_BoneName, q)) break;
+            u32 idx = *(u32*)(q + O_BoneRet), num = *(u32*)(q + O_BoneRet + 4);
+            char bn[64]; if (!ue_fname_str(idx, num, bn, sizeof bn)) continue;
+            if (str_iends(bn, "head")) { head[0] = idx; head[1] = num; str_cpy(hn, sizeof hn, bn); break; }
+        }
+        if (!head[0]) continue;
+        best = o; bestBones = nb; bestHead[0] = head[0]; bestHead[1] = head[1]; str_cpy(bestName, sizeof bestName, hn);
+    }
+    if (!best) { logf("Ducken: kein Skelett mit Kopfknochen beim Gegner gefunden"); return; }
+    g_crMesh = best; g_crHead[0] = bestHead[0]; g_crHead[1] = bestHead[1];
+    char mn[96]; ue_name(best, mn, sizeof mn);
+    logf("Ducken: Gegner-Mesh %s, %d Knochen, Kopf %s", mn, bestBones, bestName);
+}
+static int crouch_height(float* h) {
+    if (!g_crMesh || !ue_valid(g_crMesh)) return 0;
+    u8 p[64] = { 0 }; *(u32*)(p + O_SockName) = g_crHead[0]; *(u32*)(p + O_SockName + 4) = g_crHead[1];
+    if (!ue_call(g_crMesh, F_Sock, p)) return 0;
+    V3 head = *(V3*)(p + O_SockRet);
+    u8 q[32] = { 0 }; if (!ue_call(g_crMesh, F_CompLoc, q)) return 0;
+    V3 base = *(V3*)(q + O_CompRet);
+    *h = head.z - base.z;
+    return 1;
+}
+// je Takt: Ducken erkennen und Ton von der Seite des Gegners
+static void crouch_tick(u64 now) {
+    int op = 1 - g_me;
+    void* act = g_actors[op];
+    if (!act) return;
+    if (act != g_crActor || (g_crMesh && !ue_valid(g_crMesh))) crouch_find(act);
+    if (!g_crMesh) return;
+    float h; if (!crouch_height(&h)) return;
+    g_crH = h;
+    float dz = B.pos[op].z - g_groundZ[op];
+    int ground = dz < 15;
+    int recentHit = now - g_hitT < 1500;      // nach Treffern (Niederschlag) keine Fehlalarme
+    if (ground && !g_crState && !recentHit && h > g_crH0) g_crH0 = h;
+    if (!S.crouchtone || !g_fightOn || g_crH0 < 20 || B.hp[op] <= 0) { if (!ground) g_crState = 0; return; }
+    if (!g_crState) {
+        if (ground && !recentHit && h < g_crH0 * 0.70f) {
+            if (!g_crLowT) g_crLowT = now;
+            else if (now - g_crLowT >= 60) { g_crState = 1; g_crLowT = 0; tone(380, 120, rel_side() * 0.8f, 0.6f * lvol(), 1, 170, 0); }
+        } else g_crLowT = 0;
+    } else if (!ground || h > g_crH0 * 0.80f) g_crState = 0;
+}
+
 static void round_start(void) {
     // erst wenn Figuren und Positionen gesetzt sind (beim Laden und Kämpferwechsel stehen sie kurz bei 0)
     float dx = B.pos[1].x - B.pos[0].x, dy = B.pos[1].y - B.pos[0].y;
@@ -241,7 +335,8 @@ static void round_start(void) {
     }
     g_groundZ[0] = B.pos[0].z; g_groundZ[1] = B.pos[1].z;
     g_lowSaid[0] = g_lowSaid[1] = 0;
-    g_side = 0; g_timeMax = B.time;
+    g_side = 0; g_sidePend = 0; g_timeMax = B.time;
+    crouch_round_reset();
     g_roundStartT = now_ms(); g_startPos[0] = B.pos[0]; g_startPos[1] = B.pos[1];
     logf("Rundenbeginn %d: Achse %c, Richtung %d, Abstand %d, P1 (%d %d %d) P2 (%d %d %d), Figuren %d/%d, ich P%d",
         B.round + 1, g_axis ? 'y' : 'x', (int)g_orient, (int)g_startDist, (int)B.pos[0].x, (int)B.pos[0].y, (int)B.pos[0].z, (int)B.pos[1].x, (int)B.pos[1].y, (int)B.pos[1].z, B.chars[0], B.chars[1], g_me + 1);
@@ -303,13 +398,15 @@ static void check_events(u64 now) {
     int me = g_me, op = 1 - g_me;
     // Seitenwechsel
     int side = g_fightOn ? rel_side() : 0;
-    if (side && g_side && side != g_side && S.sideswitch) {
-        float pan = side * 0.9f;
-        tone(side > 0 ? 440 : 660, 70, pan, 0.7f * lvol(), 1, side > 0 ? 660 : 440, 0);
-        tone(side > 0 ? 660 : 440, 70, pan, 0.7f * lvol(), 1, side > 0 ? 880 : 330, 80);
-        if (S.sideswitch >= 2 && now - g_sideSaidT > 1200) { say(side > 0 ? L("Gegner rechts", "Opponent right") : L("Gegner links", "Opponent left"), SAY_INTERRUPT | SAY_NOREPEAT); g_sideSaidT = now; }
-    }
-    if (side) g_side = side;
+    if (side && !g_side) g_side = side;
+    if (side && side != g_side) {
+        if (g_sidePend != side) { g_sidePend = side; g_sidePendT = now; }
+        else if (now - g_sidePendT >= 150) {
+            g_side = side; g_sidePend = 0;
+            if (S.sideswitch) side_bells(side, 0);
+            if (S.sideswitch >= 2 && now - g_sideSaidT > 1200) { say(side > 0 ? L("Gegner rechts", "Opponent right") : L("Gegner links", "Opponent left"), SAY_INTERRUPT | SAY_NOREPEAT); g_sideSaidT = now; }
+        }
+    } else g_sidePend = 0;
     // Sprung des Gegners
     float dz = B.pos[op].z - g_groundZ[op];
     if (B.pos[op].z < g_groundZ[op]) g_groundZ[op] = B.pos[op].z;
@@ -374,7 +471,7 @@ void battle_tick(void) {
     if (now - g_lastTick < 30) return;
     g_lastTick = now;
     int sceneBattle = (g_scene == 23 || g_scene == 24 || g_scene == -1);
-    if (!sceneBattle) { if (B.active) logf("Kampf beendet"); B.active = 0; g_inBattlePrev = 0; g_orientKnown = 0; g_lastRoundAnn = -1; g_maxDist = 0; g_fightOn = 0; g_roundStartT = 0; return; }
+    if (!sceneBattle) { if (B.active) logf("Kampf beendet"); B.active = 0; g_inBattlePrev = 0; g_orientKnown = 0; g_lastRoundAnn = -1; g_maxDist = 0; g_fightOn = 0; g_roundStartT = 0; g_crActor = 0; g_crMesh = 0; return; }
     if (!g_actors[0] || !g_actors[1] || !ue_valid(g_actors[0]) || !ue_valid(g_actors[1]) || now - g_lastFind > 3000) { find_objects(); g_lastFind = now; }
     if (!g_bReady) return;
     if (now - g_pauseCheckT > 400) {
@@ -410,7 +507,7 @@ void battle_tick(void) {
         else if (now - g_roundStartT > 25000) why = "Zeit";
         if (why) { g_fightOn = 1; logf("Kampfbeginn erkannt über %s", why); }
     }
-    if (!g_paused) { check_events(now); locator(now); }
+    if (!g_paused) { check_events(now); locator(now); crouch_tick(now); }
 }
 
 void battle_status(void) {
@@ -434,10 +531,10 @@ void battle_position(void) {
     int side = rel_side();
     float dz = B.pos[1 - g_me].z - g_groundZ[1 - g_me];
     char t[200];
-    fmt(t, sizeof t, "%s, %s%s", side > 0 ? L("Gegner rechts", "Opponent right") : side < 0 ? L("Gegner links", "Opponent left") : L("Gegner direkt bei dir", "Opponent on top of you"),
-        dist_word(rel_dist()), dz > 40 ? L(", in der Luft", ", in the air") : "");
+    fmt(t, sizeof t, "%s, %s%s%s", side > 0 ? L("Gegner rechts", "Opponent right") : side < 0 ? L("Gegner links", "Opponent left") : L("Gegner direkt bei dir", "Opponent on top of you"),
+        dist_word(rel_dist()), dz > 40 ? L(", in der Luft", ", in the air") : "", g_crState ? L(", duckt", ", crouching") : "");
     say(t, SAY_INTERRUPT);
-    logf("Position: Abstand %d (Start %d, max %d), Höhe Gegner %d", (int)rel_dist(), (int)g_startDist, (int)g_maxDist, (int)dz);
+    logf("Position: Abstand %d (Start %d, max %d), Höhe Gegner %d, Kopf %d/%d duckt %d", (int)rel_dist(), (int)g_startDist, (int)g_maxDist, (int)dz, (int)g_crH, (int)g_crH0, g_crState);
 }
 
 void battle_tone_test(void) {
@@ -450,13 +547,14 @@ void battle_tone_test(void) {
     tone(f0 * 1.5f, 45, 0.5f, 0.55f * lvol(), 0, f0 * 1.2f, t + 200); t += 900;
     for (int i = 0; i < 5; i++) { tone(f1, 45, 0.5f, 0.55f * lvol(), 0, f1 * 0.8f, t); t += 150; }
     t += 700;
-    tone(440, 70, -0.9f, 0.7f * lvol(), 1, 660, t); tone(660, 70, -0.9f, 0.7f * lvol(), 1, 880, t + 80); t += 1000;
+    side_bells(-1, t); t += 1200;
+    tone(380, 120, 0.8f, 0.6f * lvol(), 1, 170, t); t += 900;
     tone(500, 90, 0.8f, 0.6f * lvol(), 0, 950, t); t += 900;
     tone(900, 55, 0.7f, 0.45f, 1, 700, t); t += 700;
     tone(190, 110, 0, 0.6f, 2, 120, t); t += 800;
     tone(880, 70, 0, 0.5f, 0, 0, t); tone(1320, 90, 0, 0.5f, 0, 0, t + 70);
-    say(S.locpitch ? L("Danach rechts mittel, rechts nah, ganz nah, Gegner in der Luft, dann Gegner fast besiegt: tiefer Ton. Je näher, desto schneller. Dann Seitenwechsel, Gegner springt, Treffer, eigener Schaden, Power-Balken.",
-                       "Then right mid range, close, very close, opponent in the air, then opponent almost defeated: lower tone. The closer, the faster. Then side switch, opponent jumps, hit, damage taken, power stock.")
-                     : L("Danach rechts mittel, rechts nah, ganz nah, Gegner in der Luft. Je näher, desto schneller. Dann Seitenwechsel, Gegner springt, Treffer, eigener Schaden, Power-Balken.",
-                       "Then right mid range, close, very close, opponent in the air. The closer, the faster. Then side switch, opponent jumps, hit, damage taken, power stock."), SAY_QUEUE);
+    say(S.locpitch ? L("Danach rechts mittel, rechts nah, ganz nah, Gegner in der Luft, dann Gegner fast besiegt: tiefer Ton. Je näher, desto schneller. Dann Seitenwechsel: drei Glocken, Gegner duckt, Gegner springt, Treffer, eigener Schaden, Power-Balken.",
+                       "Then right mid range, close, very close, opponent in the air, then opponent almost defeated: lower tone. The closer, the faster. Then side switch: three bells, opponent crouches, opponent jumps, hit, damage taken, power stock.")
+                     : L("Danach rechts mittel, rechts nah, ganz nah, Gegner in der Luft. Je näher, desto schneller. Dann Seitenwechsel: drei Glocken, Gegner duckt, Gegner springt, Treffer, eigener Schaden, Power-Balken.",
+                       "Then right mid range, close, very close, opponent in the air. The closer, the faster. Then side switch: three bells, opponent crouches, opponent jumps, hit, damage taken, power stock."), SAY_QUEUE);
 }

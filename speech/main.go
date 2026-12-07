@@ -4,7 +4,7 @@
 //   S<flags>\t<lang>\t<text>   Sprechen. flags: i = Laufendes abbrechen, q = anhaengen. lang = LCID hex (407, 409 ...)
 //   X                          Sprache stoppen
 //   C\t<key>\t<value>          Einstellung: rate, volume, voice407 (Stimme je Sprache), duck, duckon, ducktones, pid, tonevol
-//   B\tfreq\tms\tpan\tvol\twave\tendfreq\tdelay    Ton (wave: 0 Sinus, 1 Dreieck, 2 Rechteck, 3 Rauschen)
+//   B\tfreq\tms\tpan\tvol\twave\tendfreq\tdelay    Ton (wave: 0 Sinus, 1 Dreieck, 2 Rechteck, 3 Rauschen, 4 Glocke)
 //   L\t<text>                  Protokollzeile
 //   Q                          Beenden
 package main
@@ -557,6 +557,7 @@ type tone struct {
 	vol      float64
 	wave     int
 	phase    float64
+	phase2   float64 // Oberton der Glocke
 	noiseVal float64
 	seed     uint32
 }
@@ -628,6 +629,14 @@ func (m *mixerT) render(out []int16) {
 					t.noiseVal = float64(int32(t.seed))/2147483648.0
 				}
 				s = t.noiseVal * 0.7
+			case 4:
+				// Glocke: Grundton + 2,76-facher Oberton, exponentiell abklingend
+				t.phase2 += f * 2.76 / sampleRate
+				if t.phase2 >= 1 {
+					t.phase2 -= math.Floor(t.phase2)
+				}
+				el := float64(t.pos) / sampleRate
+				s = (0.75*math.Sin(2*math.Pi*t.phase)*math.Exp(-el*9) + 0.35*math.Sin(2*math.Pi*t.phase2)*math.Exp(-el*18))
 			default:
 				s = math.Sin(2 * math.Pi * t.phase)
 			}

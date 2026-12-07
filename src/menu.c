@@ -34,7 +34,8 @@ static Item g_items[] = {
     { "locator", T_TOGGLE, &S.locator, 0, 1, 1, "Gegner-Ortung (Peilton)", "Opponent locator tone", "Ein kurzer Ton von der Seite des Gegners, ab dem Kampfbeginn jeder Runde. Schneller heißt näher, höher heißt Gegner in der Luft. F8 schaltet im Kampf um.", "A short tone from the opponent's side, from the start of each round. Faster means closer, higher means opponent in the air. F8 toggles it in battle." },
     { "locpitch", T_TOGGLE, &S.locpitch, 0, 1, 1, "Ortung: Tonhöhe nach Gegnerenergie", "Locator: pitch follows opponent health", "Je schwächer der Gegner, desto tiefer der Peilton. Aus: immer gleiche Tonhöhe.", "The weaker the opponent, the lower the locator tone. Off: always the same pitch." },
     { "locvol", T_NUM, &S.locvol, 0, 200, 10, "Lautstärke Ortung, Prozent", "Locator volume, percent", "Lautstärke von Peilton, Seitenwechsel und Sprungton.", "Volume of locator, side switch and jump tones." },
-    { "sideswitch", T_CHOICE, &S.sideswitch, 0, 2, 1, "Seitenwechsel melden", "Announce side switch", "Wenn der Gegner über dich springt oder du hinter ihn kommst.", "When the opponent crosses over or you get behind him.", "aus|Ton|Ton und Sprache", "off|tone|tone and speech" },
+    { "sideswitch", T_CHOICE, &S.sideswitch, 0, 2, 1, "Seitenwechsel melden", "Announce side switch", "Drei helle Glockentöne aus der Richtung des Gegners, wenn er über dich springt oder du hinter ihn kommst. Auf Wunsch zusätzlich die Ansage Gegner links oder rechts.", "Three bright bell tones from the opponent's direction when he crosses over or you get behind him. Optionally also the announcement opponent left or right.", "aus|Glockentöne|Glockentöne und Sprache", "off|bells|bells and speech" },
+    { "crouchtone", T_TOGGLE, &S.crouchtone, 0, 1, 1, "Ton beim Ducken des Gegners", "Tone when opponent crouches", "Kurzer fallender Ton von der Seite des Gegners, wenn er sich duckt. F4 sagt dann auch duckt.", "Short falling tone from the opponent's side when he crouches. F4 then also says crouching." },
     { "jumptone", T_TOGGLE, &S.jumptone, 0, 1, 1, "Ton bei Gegnersprung", "Tone when opponent jumps", "Steigender Ton von der Seite des Gegners, sobald er abspringt. Gut für Abwehr aus der Luft.", "Rising tone from the opponent's side as soon as he jumps." },
     { "hittones", T_TOGGLE, &S.hittones, 0, 1, 1, "Treffer- und Schadenstöne", "Hit and damage tones", "Heller Ton, wenn du triffst. Tiefer, rauer Ton, wenn du getroffen wirst.", "Bright tone when you hit, low rough tone when you are hit." },
     { "healthwarn", T_TOGGLE, &S.healthwarn, 0, 1, 1, "Energie-Warnungen", "Health warnings", "Sagt Wenig Energie und Gegner fast besiegt unter 25 Prozent.", "Says Low health and Opponent almost defeated below 25 percent." },
@@ -76,7 +77,7 @@ static Item g_items[] = {
 
 static void defaults(void) {
     S.menus = 1; S.screentexts = 1; S.helptexts = 1; S.subtitles = 1; S.cmdlist = 1;
-    S.locator = 1; S.locvol = 100; S.locpitch = 1; S.sideswitch = 2; S.jumptone = 1; S.hittones = 1; S.healthwarn = 1; S.lowpulse = 0; S.powerinfo = 1; S.stuninfo = 1; S.comboinfo = 1; S.combomin = 3; S.roundinfo = 1; S.timewarn = 1;
+    S.locator = 1; S.locvol = 100; S.locpitch = 1; S.sideswitch = 1; S.crouchtone = 1; S.jumptone = 1; S.hittones = 1; S.healthwarn = 1; S.lowpulse = 0; S.powerinfo = 1; S.stuninfo = 1; S.comboinfo = 1; S.combomin = 3; S.roundinfo = 1; S.timewarn = 1;
     S.lang = 0; S.voice_de[0] = 0; S.voice_en[0] = 0; S.voice_game[0] = 0;
     S.rate = 2; S.volume = 100; S.tonevol = 70; S.duckspeech = 1; S.ducktones = 0; S.ducklevel = 60;
     S.myside = 0; S.btnnames = 0; S.pad_status = 1; S.pad_position = 1; S.pad_menu = 1; S.padstop = 1;
@@ -116,6 +117,8 @@ void settings_load(void) {
     }
     S.setupdone = ini_get("setupdone", v, sizeof v) ? atoi_s(v) : 0;
     S.menuversion = ini_get("menuversion", v, sizeof v) ? atoi_s(v) : 0;
+    // 0.1.8: Seitenwechsel jetzt Glockentöne, Sprache nur noch auf Wunsch -> alte Vorgabe 2 einmalig auf 1
+    if (!ini_get("sideswitch_018", v, sizeof v)) { if (S.sideswitch == 2) { S.sideswitch = 1; ini_set("sideswitch", "1"); } ini_set("sideswitch_018", "1"); }
 }
 
 void settings_save(void) {
